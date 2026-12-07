@@ -1,5 +1,7 @@
 
 import torch
+import os
+import json
 import torch.nn as nn
 from inspect_task_models import MODEL_IDS, TEXTS,load_saved_caches,inspect_models
 import math
@@ -246,6 +248,7 @@ def train_adapter(
     optimizer = torch.optim.Adam(adapter.parameters(), lr=lr)
     loss_fn = nn.MSELoss()
 
+    epoch_losses = []
     for epoch in range(epochs):
         sentence_losses = []
 
@@ -264,12 +267,15 @@ def train_adapter(
             sentence_losses.append(loss)
 
         total_loss = torch.stack(sentence_losses).mean()
+        epoch_losses.append(total_loss.item())
 
         optimizer.zero_grad()
         total_loss.backward()
         optimizer.step()
 
         print(f"Epoch {epoch + 1}: loss = {total_loss.item():.4f}")
+
+    return epoch_losses
 
 
 # ADAPTER CREATION
@@ -301,6 +307,7 @@ results = inspect_models(load_weights=False)
 
 # TRAINING
 prepared_pairs = {}
+training_results = {}
 
 for source_id in MODEL_IDS:
     for target_id in MODEL_IDS:
@@ -332,11 +339,22 @@ for source_id in MODEL_IDS:
         print(f"\nTraining: {source_id} -> {target_id}")
         print("Training examples:", len(training_pairs))
 
-        train_adapter(
+        losses = train_adapter(
             adapters[(source_id, target_id)],
             training_pairs,
             dimensions
         )
+
+        training_results[f"{source_id} -> {target_id}"] = losses
+
+
+# SAVE TRAINING RESULTS(losses) TO JSON FILE
+os.makedirs("results", exist_ok=True)
+
+with open("results/training_results.json", "w") as f:
+    json.dump(training_results, f, indent=4)
+
+print("Training results saved.")
 
 
 # ADAPTER APPLICATION AND VERIFICATION

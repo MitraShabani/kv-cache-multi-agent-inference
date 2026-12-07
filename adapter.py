@@ -348,23 +348,20 @@ for source_id in MODEL_IDS:
         training_results[f"{source_id} -> {target_id}"] = losses
 
 
-# SAVE TRAINING RESULTS(losses) TO JSON FILE
-os.makedirs("results", exist_ok=True)
-
-with open("results/training_results.json", "w") as f:
-    json.dump(training_results, f, indent=4)
-
-print("Training results saved.")
-
-
 # ADAPTER APPLICATION AND VERIFICATION
+
+verification_results = {}
+
 for (source_id, target_id), adapter in adapters.items():
 
     dimensions = get_model_dimensions(
         model_dimensions, source_id, target_id
     )
 
-    print(f"\n{source_id} -> {target_id}")
+    pair_name = f"{source_id} -> {target_id}"
+    verification_results[pair_name] = []
+
+    print(f"\n{pair_name}")
 
     for i, (source_cache, target_cache) in enumerate(
         prepared_pairs[(source_id, target_id)]
@@ -374,8 +371,16 @@ for (source_id, target_id), adapter in adapters.items():
         )
 
         assert len(adapted_cache) == dimensions["target_layers"]
-
         assert adapted_cache[0][0].shape == target_cache[0][0].shape
+
+        result = {
+            "sentence": i + 1,
+            "layers": len(adapted_cache),
+            "first_key_shape": list(adapted_cache[0][0].shape),
+            "verified": True
+        }
+
+        verification_results[pair_name].append(result)
 
         print(
             f"Sentence {i + 1}: "
@@ -383,5 +388,14 @@ for (source_id, target_id), adapter in adapters.items():
             f"First key shape = {adapted_cache[0][0].shape}"
         )
 
+# SAVE TRAINING RESULTS TO JSON FILE
+os.makedirs("results", exist_ok=True)
 
+with open("results/training_results.json", "w") as f:
+    json.dump({
+        "training_losses": training_results,
+        "verification": verification_results
+    }, f, indent=4)
+
+print("Training and verification results saved.")
 

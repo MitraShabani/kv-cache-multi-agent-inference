@@ -127,7 +127,7 @@ def inspect_models(
 
     for model_id in MODEL_IDS:
 
-        print(f"\nInspecting {model_id}")
+        # print(f"\nInspecting {model_id}")
 
         config = AutoConfig.from_pretrained(model_id)
         tokenizer = AutoTokenizer.from_pretrained(model_id)
@@ -160,8 +160,6 @@ def inspect_models(
             offsets = encoded["offset_mapping"]
             tokens = tokenizer.convert_ids_to_tokens(input_ids[0])
 
-            for token, offset in zip(tokens, offsets[0]):
-                print(token, offset)
 
             tokenized_texts.append({
                 "input_ids": input_ids,
@@ -232,28 +230,27 @@ def inspect_models(
             "get_value": get_value,
         }
 
-        print("Dimensions:", dimensions)
 
-    print("\nTOKEN ALIGNMENT")
+    # print("\nTOKEN ALIGNMENT")
 
-    for i, text in enumerate(TEXTS):
-        print(f"\nText {i + 1}: {text}")
+    # for i, text in enumerate(TEXTS):
+    #     print(f"\nText {i + 1}: {text}")
 
-        for model_id in MODEL_IDS:
-            offsets = results[model_id]["tokenized_texts"][i]["offsets"]
+    #     for model_id in MODEL_IDS:
+    #         offsets = results[model_id]["tokenized_texts"][i]["offsets"]
 
-            print(
-                f"{model_id.split('/')[0]:12} "
-                f"Tokens: {len(offsets):2} | "
-                f"Offsets: {offsets}"
-            )
+    #         print(
+    #             f"{model_id.split('/')[0]:12} "
+    #             f"Tokens: {len(offsets):2} | "
+    #             f"Offsets: {offsets}"
+    #         )
 
-        qwen = results[MODEL_IDS[0]]["tokenized_texts"][i]["offsets"]
-        mistral = results[MODEL_IDS[1]]["tokenized_texts"][i]["offsets"]
-        phi = results[MODEL_IDS[2]]["tokenized_texts"][i]["offsets"]
+    #     qwen = results[MODEL_IDS[0]]["tokenized_texts"][i]["offsets"]
+    #     mistral = results[MODEL_IDS[1]]["tokenized_texts"][i]["offsets"]
+    #     phi = results[MODEL_IDS[2]]["tokenized_texts"][i]["offsets"]
 
-        print("Qwen <-> Mistral:", qwen == mistral)
-        print("Qwen <-> Phi:", qwen == phi)
+    #     print("Qwen <-> Mistral:", qwen == mistral)
+    #     print("Qwen <-> Phi:", qwen == phi)
 
     return results
 

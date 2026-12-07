@@ -6,6 +6,7 @@ from transformers import (
     AutoTokenizer,
     AutoModelForCausalLM,
 )
+import os
 
 MODEL_IDS = [
     "Qwen/Qwen2.5-7B-Instruct",
@@ -61,19 +62,20 @@ def extract_cache_layers(past_key_values):
 
     return layers
 
-import os
 
 
-def save_cache(model_id, layers):
+def save_cache(model_id, sentence_index, layers):
     safe_name = model_id.replace("/", "_")
 
     save_dir = "/content/drive/MyDrive/KVBridge/caches"
     os.makedirs(save_dir, exist_ok=True)
 
-    path = os.path.join(save_dir, f"{safe_name}_cache.pt")
+    path = os.path.join(
+        save_dir,
+        f"{safe_name}_sentence_{sentence_index}.pt"
+    )
 
     torch.save(layers, path)
-
     print(f"Cache saved to: {path}")
 
 
@@ -83,26 +85,33 @@ def load_saved_caches(cache_dir):
 
     for model_id in MODEL_IDS:
         safe_name = model_id.replace("/", "_")
-        path = os.path.join(cache_dir, f"{safe_name}_cache.pt")
+        model_caches[model_id] = []
 
-        layers = torch.load(
-            path,
-            map_location="cpu",
-            weights_only=True,
-        )
+        for i in range(5):
+            path = os.path.join(
+                cache_dir,
+                f"{safe_name}_sentence_{i}.pt"
+            )
 
-        model_caches[model_id] = layers
+            layers = torch.load(
+                path,
+                map_location="cpu",
+                weights_only=True,
+            )
 
-        key, value = layers[0]
+            model_caches[model_id].append(layers)
+
+        key, value = model_caches[model_id][0][0]
 
         model_dimensions[model_id] = {
-            "layers": len(layers),
+            "layers": len(model_caches[model_id][0]),
             "kv_heads": key.shape[1],
             "head_dim": key.shape[3],
         }
 
         print(f"\n{model_id}")
-        print("Layers:", len(layers))
+        print("Cache sets:", len(model_caches[model_id]))
+        print("Layers:", model_dimensions[model_id]["layers"])
         print("KV heads:", key.shape[1])
         print("Head dimension:", key.shape[3])
 
@@ -142,18 +151,24 @@ def inspect_models(
         tokenized_texts = []
 
         for text in TEXTS:
-            tokens = tokenizer(
+            encoded = tokenizer(
                 text,
                 add_special_tokens=False,
                 return_offsets_mapping=True,
             )
+            input_ids = encoded["input_ids"]
+            offsets = encoded["offset_mapping"]
+            tokens = tokenizer.convert_ids_to_tokens(input_ids[0])
+
+            for token, offset in zip(tokens, offsets[0]):
+                print(token, offset)
 
             tokenized_texts.append({
-                "input_ids": tokens["input_ids"],
+                "input_ids": input_ids,
                 "tokens": tokenizer.convert_ids_to_tokens(
-                    tokens["input_ids"]
+                    input_ids
                 ),
-                "offsets": tokens["offset_mapping"],
+                "offsets": offsets,
             })
 
         model = None
